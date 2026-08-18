@@ -1,0 +1,28 @@
+[
+  {
+    "id": "ProjectB",
+    "title": "ProjectB",
+    "status": "prototype",
+    "statusLabel": "Активный проект",
+    "year": "2026",
+    "engine": "Unity 6.5",
+    "genre": "",
+    "summary": "",
+    "whatMade": "",
+    "whyAbandoned": "",
+    "tags": ["Unity"]
+  },
+  {
+    "id": "SaveEveryone",
+    "title": "Save Everyone",
+    "status": "abandoned",
+    "statusLabel": "Заброшен",
+    "year": "2025",
+    "engine": "Unity 6.0",
+    "genre": "Убивалка времени",
+    "summary": "Мобильная игра, где игрок должен собирать детей по разным локациям, не попадаясь пришельцам и доставлять детей в точку эвакуации",
+    "whatMade": "Ходьбу игрока, Спавн детей, доставку детей в безопасное место, рандомизация одеяния детей, карта, UFO пришельцев",
+    "whyAbandoned": "Пропал интерес",
+    "tags": ["Unity"]
+  }
+]

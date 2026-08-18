@@ -1,0 +1,102 @@
+/* Фильтры Архива */
+.archive-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.archive-filter-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 8px 16px;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  font-weight: 500;
+  font-family: var(--font-main);
+  transition: var(--transition);
+}
+
+.archive-filter-btn:hover {
+  color: var(--text-main);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.archive-filter-btn.active {
+  background: var(--brand-color-1);
+  color: #0a0c10;
+  border-color: var(--brand-color-1);
+  font-weight: 600;
+}
+
+/* Сетка карточек проектов */
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+/* Статус-бейдж */
+.project-status {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+.project-status[data-status="active"] {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+.project-status[data-status="prototype"] {
+  color: #eab308;
+  border-color: rgba(234, 179, 8, 0.3);
+}
+
+.project-status[data-status="abandoned"] {
+  color: #9ca3af;
+  border-color: rgba(156, 163, 175, 0.3);
+}
+
+.project-status[data-status="idea"] {
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+/* Детали внутри карточки */
+.project-title {
+  font-size: 1.5rem;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.project-info-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--brand-color-2);
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+
+.project-section {
+  margin-top: 14px;
+  font-size: 0.9rem;
+}
+
+.project-section-title {
+  color: var(--text-main);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.project-section-text {
+  color: var(--text-muted);
+  line-height: 1.5;
+}

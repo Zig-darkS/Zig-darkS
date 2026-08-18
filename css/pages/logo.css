@@ -1,0 +1,380 @@
+/* Фильтры */
+.museum-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.filter-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 8px 16px;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  font-weight: 500;
+  font-family: var(--font-main);
+  transition: var(--transition);
+}
+
+.filter-btn:hover {
+  color: var(--text-main);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.filter-btn.active {
+  background: var(--brand-color-1);
+  color: #0a0c10;
+  border-color: var(--brand-color-1);
+  font-weight: 600;
+}
+
+/* Сетка логотипов */
+.logo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+.card-clickable {
+  cursor: pointer;
+}
+
+/* Превью логотипа с шахматным фоном под пиксель-арт */
+.logo-card-preview {
+  /* Тёмная шахматка (прозрачный сетчатый паттерн) */
+  background-color: #0b0d12;
+  background-image: 
+    linear-gradient(45deg, #141822 25%, transparent 25%), 
+    linear-gradient(-45deg, #141822 25%, transparent 25%), 
+    linear-gradient(45deg, transparent 75%, #141822 75%), 
+    linear-gradient(-45deg, transparent 75%, #141822 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-btn);
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Крупный размер пиксельного лого без замыливания */
+.logo-card-preview img {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.card:hover .logo-card-preview img {
+  transform: scale(1.15);
+}
+
+.logo-status-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+}
+
+.logo-status-badge[data-status="current"] { color: #22c55e; border-color: rgba(34, 197, 94, 0.3); }
+.logo-status-badge[data-status="used"] { color: #3b82f6; border-color: rgba(59, 130, 246, 0.3); }
+.logo-status-badge[data-status="prototype"] { color: #eab308; border-color: rgba(234, 179, 8, 0.3); }
+
+.logo-meta-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-family: monospace;
+  margin-top: 10px;
+}
+
+/* ==========================================================================
+   ПОЛНОЭКРАННОЕ МОДАЛЬНОЕ ОКНО И ИНСПЕКТОР ЦВЕТОВ
+   ========================================================================== */
+.logo-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 7, 10, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.logo-modal-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.logo-modal {
+  width: 92vw;
+  height: 90vh;
+  background: #0d1017;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  cursor: pointer;
+  z-index: 10;
+  transition: var(--transition);
+}
+
+.modal-close-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+/* ==========================================================================
+   ПОЛНОЭКРАННОЕ ОКНО И ПАНЕЛИ УПРАВЛЕНИЯ
+   ========================================================================== */
+.modal-canvas-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  cursor: grab;
+  transition: background-color 0.2s ease;
+}
+
+.modal-canvas-stage:active {
+  cursor: grabbing;
+}
+
+/* Пресеты фонов */
+.modal-canvas-stage.bg-dark-grid {
+  background-color: #090b0f;
+  background-image: conic-gradient(#131722 90deg, transparent 90deg 180deg, #131722 180deg 270deg, transparent 270deg);
+  background-size: 24px 24px;
+}
+
+.modal-canvas-stage.bg-light-grid {
+  background-color: #d1d5db;
+  background-image: conic-gradient(#9ca3af 90deg, transparent 90deg 180deg, #9ca3af 180deg 270deg, transparent 270deg);
+  background-size: 24px 24px;
+}
+
+.modal-canvas-stage.bg-black {
+  background-color: #000000;
+  background-image: none;
+}
+
+.modal-canvas-stage.bg-white {
+  background-color: #ffffff;
+  background-image: none;
+}
+
+/* Верхний блок с кнопками управления */
+.stage-controls {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 20;
+}
+
+.zoom-controls, .bg-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(13, 16, 23, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+
+.zoom-btn, .bg-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.zoom-btn:hover, .bg-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.bg-btn.active {
+  border-color: var(--brand-color-1);
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.25);
+}
+
+.zoom-indicator {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  min-width: 48px;
+  text-align: center;
+}
+
+/* Холст без затемнения и теней */
+.modal-canvas-stage canvas {
+  height: 50vh;
+  width: auto;
+  max-width: 80vw;
+  object-fit: contain;
+  
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  
+  transform-origin: center center;
+  transition: transform 0.05s linear;
+  
+  /* Фильтр тени убран */
+  filter: none;
+}
+
+/* Нижняя выдвижная панель (Палитра и Коды) */
+.modal-bottom-panel {
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-color);
+  padding: 24px 32px;
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.logo-modal-overlay.active .modal-bottom-panel {
+  transform: translateY(0);
+}
+
+.panel-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.palette-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.palette-title {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.palette-swatches {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.swatch:hover, .swatch.active {
+  transform: scale(1.15);
+  border-color: #fff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+}
+
+/* Блок выбранного цвета и кодов */
+.color-inspector {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 12px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+
+.current-color-preview {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 8px rgba(0,0,0,0.5);
+  transition: background-color 0.15s ease;
+}
+
+.color-codes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 16px;
+  font-family: monospace;
+}
+
+.color-code-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.color-code-item span {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.color-code-item strong {
+  font-size: 0.95rem;
+  color: var(--text-main);
+  user-select: all;
+}

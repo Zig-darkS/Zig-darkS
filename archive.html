@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zig darkS™</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/pages/archive.css">
+</head>
+<body>
+
+  <header>
+    <div class="container nav-wrapper">
+      <a href="index.html" class="logo">
+        <span class="brand-color-1">Zig</span>
+        <span class="brand-color-2">darkS</span>
+        <span class="brand-color-TM">™</span>
+      </a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Главная</a></li>
+          <li><a href="archive.html" class="active">Проекты</a></li>
+          <li><a href="devlog.html">Devlog</a></li>
+          <li><a href="logo.html">Лого</a></li>
+        </ul>
+      </nav>
+      <div class="nav-spacer"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" style="padding: 60px 0 40px;">
+      <h1 class="hero-title">Проекты</h1>
+      <p>Единая база всех заброшенных игр, активных разработок, прототипов и идей, возникших в процессе работы.</p>
+    </section>
+
+    <!-- Кнопки фильтрации статусов -->
+    <div id="archive-filters" class="archive-filters"></div>
+
+    <!-- Сетка карточек -->
+    <div id="projects-grid" class="projects-grid"></div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2026 Zig darkS™. Все права и исходники сохранены.</p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/archive.js"></script>
+</body>
+</html>

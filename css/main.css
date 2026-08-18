@@ -1,0 +1,272 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Фикс скачков интерфейса из-за появления полосы прокрутки */
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: var(--font-main);
+  background: 
+    radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--brand-color-1) 10%, transparent) 0%, transparent 40%),
+    radial-gradient(circle at 80% 60%, color-mix(in srgb, var(--brand-color-2) 8%, transparent) 0%, transparent 40%),
+    var(--bg-main);
+  background-attachment: fixed;
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  max-width: var(--container-width);
+  margin: 0 auto;
+  padding: 0 24px;
+  width: 100%;
+}
+
+/* Шапка сайта */
+header {
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(11, 13, 16, 0.8);
+}
+
+/* Трёхколоночная сетка для идеального центрирования меню */
+.nav-wrapper {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 72px;
+}
+
+.logo {
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: -0.5px;
+  color: var(--text-main);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-self: start;
+}
+
+.logo .brand-color-1 {
+  margin-right: 6px; 
+}
+
+nav {
+  justify-self: center;
+}
+
+nav ul {
+  display: flex;
+  list-style: none;
+  gap: 24px;
+}
+
+nav a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 400;
+  transition: var(--transition);
+}
+
+nav a:hover, nav a.active {
+  color: var(--text-main);
+}
+
+.nav-spacer {
+  justify-self: end;
+}
+
+/* Главный блок Hero */
+.hero {
+  padding: 90px 0 60px;
+  text-align: center;
+}
+
+.hero h1 {
+  font-size: 3.5rem;
+  font-weight: 400;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero h1 .brand-color-1 {
+  color: var(--brand-color-1);
+  -webkit-text-fill-color: var(--brand-color-1);
+  margin-right: 14px;
+}
+
+.hero h1 .brand-color-2 {
+  color: var(--brand-color-2);
+  -webkit-text-fill-color: var(--brand-color-2);
+}
+
+.hero p {
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  max-width: 600px;
+  margin: 0 auto 32px;
+}
+
+/* Сетка карточек */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.card {
+  position: relative;
+}
+
+.card-inner {
+  background: var(--bg-surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  transition: var(--transition);
+}
+
+/* 1. ОБЫЧНЫЕ КАРТОЧКИ (Главная, Архив, Devlog, Логи) — статичные, только серая рамка при ховере */
+.card:hover .card-inner {
+  border-color: var(--border-hover);
+}
+
+/* 2. КЛИКАБЕЛЬНЫЕ КАРТОЧКИ (класс .card-clickable) — поднимаются и светятся голубым */
+.card-clickable {
+  cursor: pointer;
+}
+
+.card-clickable:hover .card-inner {
+  transform: translateY(-4px);
+  border-color: var(--brand-color-1);
+  box-shadow: 0 8px 25px var(--brand-color-1-glow);
+}
+
+/* 3. КНОПКИ И ФИЛЬТРЫ — поднимаются на 2px и светятся голубым */
+.archive-filter-btn:hover,
+.filter-btn:hover,
+.tag-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-color-1);
+  color: var(--text-main);
+  box-shadow: 0 4px 15px var(--brand-color-1-glow);
+}
+
+.card-accent .card-inner {
+  border-left: 4px solid var(--accent-primary);
+}
+
+.card-accent:hover .card-inner {
+  border-left-color: var(--border-hover);
+}
+
+.card h3 {
+  font-size: 1.4rem;
+  margin-bottom: 8px;
+  color: var(--text-main);
+}
+
+.card .role {
+  color: var(--brand-color-1);
+  font-weight: 500;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.tags {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.tags span {
+  font-size: 0.75rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.stat-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 20px;
+  border-radius: var(--radius-btn);
+  text-align: center;
+}
+
+.stat-number {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--brand-color-1);
+  display: block;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.section-block {
+  margin-top: 80px;
+}
+
+.section-title {
+  font-size: 1.8rem;
+  margin-bottom: 24px;
+  letter-spacing: -0.5px;
+  color: var(--text-main);
+}
+
+.brand-color-1 {
+  color: var(--brand-color-1);
+}
+
+.brand-color-2 {
+  color: var(--brand-color-2);
+}
+
+.brand-color-TM {
+  color: var(--brand-color-TM);
+}
+
+footer {
+  margin-top: auto;
+  padding: 40px 0;
+  border-top: 1px solid var(--border-color);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
