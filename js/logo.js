@@ -43,12 +43,6 @@ async function initLogoMuseum() {
   }
 }
 
-/* ==========================================================================
-   НОРМАЛИЗАЦИЯ ЗАПИСИ ЛОГО
-   В data/logos.json обязательны только version, status, image.
-   Остальное (id, title, major, statusLabel) выводится автоматически,
-   но можно явно переопределить полем в конкретной записи при желании.
-   ========================================================================== */
 const STATUS_LABELS = {
   current: 'Текущее',
   used: 'Использовалось',
@@ -106,9 +100,6 @@ function renderFilters() {
   });
 }
 
-/* ==========================================================================
-   РЕЖИМ СРАВНЕНИЯ — панель включения
-   ========================================================================== */
 function initCompareUI() {
   if (document.getElementById('compare-toggle-bar')) return;
   const grid = document.getElementById('museum-grid');
@@ -154,9 +145,6 @@ function toggleCompareSelect(id) {
   }
 }
 
-/* ==========================================================================
-   СЕТКА КАРТОЧЕК
-   ========================================================================== */
 function getFormatFromPath(path) {
   const clean = path.split('?')[0];
   const ext = clean.split('.').pop();
@@ -206,7 +194,6 @@ function renderLogos() {
     </article>
   `).join('');
 
-  // Автоопределение разрешения и формата по факту загрузки картинки
   container.querySelectorAll('.card-clickable').forEach(card => {
     const imgEl = card.querySelector('img');
     const metaRes = card.querySelector('.meta-resolution');
@@ -237,9 +224,6 @@ function renderLogos() {
   });
 }
 
-/* ==========================================================================
-   МОДАЛЬНОЕ ОКНО И ИНСПЕКТОР С ЗУМОМ, ПОДСВЕТКОЙ И НАВИГАЦИЕЙ
-   ========================================================================== */
 function createModalDOM() {
   if (document.getElementById('logo-modal-overlay')) return;
 
@@ -307,7 +291,6 @@ function createModalDOM() {
 
   document.body.insertAdjacentHTML('beforeend', modalHTML);
 
-  // Закрытие / навигация клавиатурой
   document.getElementById('modal-close').addEventListener('click', closeModal);
   document.getElementById('logo-modal-overlay').addEventListener('click', (e) => {
     if (e.target.id === 'logo-modal-overlay') closeModal();
@@ -320,7 +303,6 @@ function createModalDOM() {
     if (e.key === 'ArrowRight') navigateLogo(1);
   });
 
-  // Стрелки перелистывания
   document.getElementById('nav-prev').addEventListener('click', (e) => {
     e.stopPropagation();
     navigateLogo(-1);
@@ -330,21 +312,19 @@ function createModalDOM() {
     navigateLogo(1);
   });
 
-  // Кнопки масштабирования
   document.getElementById('zoom-in').addEventListener('click', (e) => {
     e.stopPropagation();
-    zoomToPoint(1.25);
+    zoomToPoint(1.25, 0, 0, true);
   });
   document.getElementById('zoom-out').addEventListener('click', (e) => {
     e.stopPropagation();
-    zoomToPoint(0.8);
+    zoomToPoint(0.8, 0, 0, true);
   });
   document.getElementById('zoom-reset').addEventListener('click', (e) => {
     e.stopPropagation();
-    resetZoom();
+    resetZoom(true);
   });
 
-  // Переключение фонов
   const stage = document.getElementById('modal-stage');
   document.querySelectorAll('.bg-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -355,7 +335,6 @@ function createModalDOM() {
     });
   });
 
-  // Копирование кодов цвета по клику
   ['code-hex', 'code-rgb', 'code-hsv', 'code-hsl'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -402,9 +381,7 @@ function openLogoInspector(logo) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0);
 
-    // Сохраняем оригинальные пиксели — нужны и для подсветки, и для точного пипетки-клика
     originalImageData = ctx.getImageData(0, 0, img.width, img.height);
-
     extractPalette(originalImageData);
 
     const cx = Math.floor(img.width / 2);
@@ -415,7 +392,7 @@ function openLogoInspector(logo) {
       updateColorDisplay(initialPixel[0], initialPixel[1], initialPixel[2]);
     }
 
-    resetZoom();
+    resetZoom(false);
     overlay.classList.add('active');
   };
 }
@@ -437,7 +414,7 @@ function initCanvasInteractions() {
     const mouseX = e.clientX - (rect.left + rect.width / 2);
     const mouseY = e.clientY - (rect.top + rect.height / 2);
 
-    zoomToPoint(factor, mouseX, mouseY);
+    zoomToPoint(factor, mouseX, mouseY, true);
   }, { passive: false });
 
   stage.addEventListener('mousedown', (e) => {
@@ -459,14 +436,13 @@ function initCanvasInteractions() {
 
     panX = currentX;
     panY = currentY;
-    applyTransform();
+    applyTransform(false); // Без задержки при перетаскивании
   });
 
   window.addEventListener('mouseup', () => {
     isDragging = false;
   });
 
-  // Клик по пикселю — цвет читается из оригинальных данных, а не из текущей (возможно затемнённой) отрисовки
   canvas.addEventListener('click', (e) => {
     if (hasMoved || !originalImageData) return;
 
@@ -487,7 +463,7 @@ function initCanvasInteractions() {
   });
 }
 
-function zoomToPoint(factor, mouseX = 0, mouseY = 0, animate = false) {
+function zoomToPoint(factor, mouseX = 0, mouseY = 0, animate = true) {
   const oldScale = zoomLevel;
   const newScale = Math.min(Math.max(0.5, zoomLevel * factor), 20);
   const actualFactor = newScale / oldScale;
@@ -501,20 +477,18 @@ function zoomToPoint(factor, mouseX = 0, mouseY = 0, animate = false) {
   applyTransform(animate);
 }
 
-function resetZoom(animate = false) {
+function resetZoom(animate = true) {
   zoomLevel = 1;
   panX = 0;
   panY = 0;
   applyTransform(animate);
 }
 
-// animate=true только для явных кликов по кнопкам зума — при перетаскивании
-// и колесе мыши трансформация применяется мгновенно, без сглаживания/лага
-function applyTransform(animate = false) {
+function applyTransform(animate = true) {
   const canvas = document.getElementById('inspector-canvas');
   const indicator = document.getElementById('zoom-value');
   if (canvas) {
-    canvas.style.transition = animate ? 'transform 0.15s ease' : 'none';
+    canvas.style.transition = animate ? 'transform 0.15s ease-out' : 'none';
     canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
   }
   if (indicator) {
@@ -596,16 +570,13 @@ function applyHighlight(hex) {
   const src = originalImageData.data;
   const out = ctx.createImageData(originalImageData.width, originalImageData.height);
   const dst = out.data;
-  const tolerance = 12;
 
   for (let i = 0; i < src.length; i += 4) {
     const r = src[i], g = src[i + 1], b = src[i + 2], a = src[i + 3];
     if (a === 0) { dst[i + 3] = 0; continue; }
 
-    const match =
-      Math.abs(r - target.r) <= tolerance &&
-      Math.abs(g - target.g) <= tolerance &&
-      Math.abs(b - target.b) <= tolerance;
+    // Абсолютно точное совпадение пикселей
+    const match = (r === target.r && g === target.g && b === target.b);
 
     if (match) {
       dst[i] = r; dst[i + 1] = g; dst[i + 2] = b; dst[i + 3] = a;
@@ -690,9 +661,6 @@ function rgbToHsl(r, g, b) {
   return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
-/* ==========================================================================
-   РЕЖИМ СРАВНЕНИЯ ДВУХ ЛОГО С СИНХРОННЫМ ЗУМОМ/ПАНОРАМИРОВАНИЕМ
-   ========================================================================== */
 function createCompareModalDOM() {
   if (document.getElementById('compare-modal-overlay')) return;
 
@@ -794,7 +762,10 @@ function cmpResetZoom() {
 function applyCompareTransform() {
   ['cmp-canvas-a', 'cmp-canvas-b'].forEach(id => {
     const c = document.getElementById(id);
-    if (c) c.style.transform = `translate(${cmpPanX}px, ${cmpPanY}px) scale(${cmpZoom})`;
+    if (c) {
+      c.style.transition = 'transform 0.15s ease-out';
+      c.style.transform = `translate(${cmpPanX}px, ${cmpPanY}px) scale(${cmpZoom})`;
+    }
   });
   const indicator = document.getElementById('cmp-zoom-value');
   if (indicator) indicator.textContent = `${Math.round(cmpZoom * 100)}%`;

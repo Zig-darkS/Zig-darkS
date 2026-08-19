@@ -2,7 +2,7 @@
   {
     "version": "V1",
     "status": "used",
-    "image": "assets/logos/V1.png"
+    "image": "assets/logos/V1.0.png"
   },
   {
     "version": "V1.1",
@@ -32,7 +32,7 @@
   {
     "version": "V2",
     "status": "used",
-    "image": "assets/logos/V2.png"
+    "image": "assets/logos/V2.0.png"
   },
   {
     "version": "V2.1a",
@@ -62,7 +62,7 @@
   {
     "version": "V3",
     "status": "used",
-    "image": "assets/logos/V3.png"
+    "image": "assets/logos/V3.0.png"
   },
   {
     "version": "V3.1",
@@ -122,7 +122,7 @@
   {
     "version": "V4",
     "status": "used",
-    "image": "assets/logos/V4.png"
+    "image": "assets/logos/V4.0.png"
   },
   {
     "version": "V4.1",
@@ -132,26 +132,66 @@
   {
     "version": "V4a",
     "status": "prototype",
-    "image": "assets/logos/V4a.png"
+    "image": "assets/logos/V4.0a.png"
   },
   {
     "version": "V4b",
     "status": "prototype",
-    "image": "assets/logos/V4b.png"
+    "image": "assets/logos/V4.0b.png"
   },
   {
     "version": "V4c",
     "status": "prototype",
-    "image": "assets/logos/V4c.png"
+    "image": "assets/logos/V4.0c.png"
   },
   {
     "version": "V5",
     "status": "current",
-    "image": "assets/logos/V5.png"
+    "image": "assets/logos/V5.0.png"
   },
   {
     "version": "V5a",
     "status": "prototype",
-    "image": "assets/logos/V5a.jpg"
+    "image": "assets/logos/V5.0a.png"
+  },
+  {
+    "version": "V5b",
+    "status": "prototype",
+    "image": "assets/logos/V5.0b.png"
+  },
+  {
+    "version": "V5c",
+    "status": "prototype",
+    "image": "assets/logos/V5.0c.png"
+  },
+  {
+    "version": "V5d",
+    "status": "prototype",
+    "image": "assets/logos/V5.0d.png"
+  },
+  {
+    "version": "V5e",
+    "status": "prototype",
+    "image": "assets/logos/V5.0e.png"
+  },
+  {
+    "version": "V5f",
+    "status": "prototype",
+    "image": "assets/logos/V5.0f.png"
+  },
+  {
+    "version": "V5g",
+    "status": "prototype",
+    "image": "assets/logos/V5.0g.png"
+  },
+  {
+    "version": "V5h",
+    "status": "prototype",
+    "image": "assets/logos/V5.0h.png"
+  },
+  {
+    "version": "V5a",
+    "status": "prototype",
+    "image": "assets/logos/V5.0i.jpg"
   }
 ]
