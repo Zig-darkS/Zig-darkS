@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 let allLogos = [];
-let currentFilter = 'all';
+let selectedFilters = new Set(['all']);
 let currentFilteredList = [];
 let currentLogoIndex = -1;
 
@@ -73,6 +73,12 @@ function renderFilters() {
   const filterContainer = document.getElementById('museum-filters');
   if (!filterContainer) return;
 
+  filterContainer.style.display = 'flex';
+  filterContainer.style.alignItems = 'center';
+  filterContainer.style.justifyContent = 'space-between';
+  filterContainer.style.flexWrap = 'wrap';
+  filterContainer.style.gap = '12px';
+
   const filters = [
     { key: 'all', label: 'Все' },
     { key: 'current', label: 'Текущие' },
@@ -85,48 +91,66 @@ function renderFilters() {
     { key: 'V1', label: 'V1' }
   ];
 
-  filterContainer.innerHTML = filters.map(f => `
-    <button class="filter-btn ${f.key === currentFilter ? 'active' : ''}" data-filter="${f.key}">
+  const buttonsHtml = filters.map(f => `
+    <button class="filter-btn ${selectedFilters.has(f.key) ? 'active' : ''}" data-filter="${f.key}">
       ${f.label}
     </button>
   `).join('');
 
+  const compareHtml = `
+    <div class="compare-toolbar-right" style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
+      <span id="compare-hint" class="compare-hint" style="display:${compareModeActive ? 'inline' : 'none'};"></span>
+      <button id="compare-mode-btn" class="compare-mode-btn ${compareModeActive ? 'active' : ''}">Режим сравнения</button>
+    </div>
+  `;
+
+  filterContainer.innerHTML = `<div class="filters-group" style="display: flex; flex-wrap: wrap; gap: 8px;">${buttonsHtml}</div>` + compareHtml;
+
   filterContainer.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      currentFilter = btn.dataset.filter;
+      const key = btn.dataset.filter;
+      if (key === 'all') {
+        selectedFilters.clear();
+        selectedFilters.add('all');
+      } else {
+        selectedFilters.delete('all');
+        if (selectedFilters.has(key)) {
+          selectedFilters.delete(key);
+        } else {
+          selectedFilters.add(key);
+        }
+        if (selectedFilters.size === 0) {
+          selectedFilters.add('all');
+        }
+      }
       renderFilters();
       renderLogos();
     });
   });
+
+  const compareBtn = document.getElementById('compare-mode-btn');
+  if (compareBtn) {
+    compareBtn.addEventListener('click', () => {
+      compareModeActive = !compareModeActive;
+      compareSelection = [];
+      compareBtn.classList.toggle('active', compareModeActive);
+      const hint = document.getElementById('compare-hint');
+      if (hint) hint.style.display = compareModeActive ? 'inline' : 'none';
+      updateCompareHint();
+      renderLogos();
+    });
+  }
+
+  updateCompareHint();
 }
 
 function initCompareUI() {
-  if (document.getElementById('compare-toggle-bar')) return;
-  const grid = document.getElementById('museum-grid');
-  if (!grid) return;
-
-  const bar = document.createElement('div');
-  bar.id = 'compare-toggle-bar';
-  bar.className = 'compare-toggle-bar';
-  bar.innerHTML = `
-    <button id="compare-mode-btn" class="compare-mode-btn">Режим сравнения</button>
-    <span id="compare-hint" class="compare-hint" style="display:none;"></span>
-  `;
-  grid.parentNode.insertBefore(bar, grid);
-
-  document.getElementById('compare-mode-btn').addEventListener('click', () => {
-    compareModeActive = !compareModeActive;
-    compareSelection = [];
-    document.getElementById('compare-mode-btn').classList.toggle('active', compareModeActive);
-    document.getElementById('compare-hint').style.display = compareModeActive ? 'inline' : 'none';
-    updateCompareHint();
-    renderLogos();
-  });
+  // Интерфейс сравнения монтируется непосредственно внутри renderFilters()
 }
 
 function updateCompareHint() {
   const hint = document.getElementById('compare-hint');
-  if (hint) hint.textContent = `Выберите 2 лого для сравнения (${compareSelection.length}/2)`;
+  if (hint) hint.textContent = `(${compareSelection.length}/2)`;
 }
 
 function toggleCompareSelect(id) {
@@ -155,11 +179,8 @@ function renderLogos() {
   const container = document.getElementById('museum-grid');
 
   const filtered = allLogos.filter(item => {
-    if (currentFilter === 'all') return true;
-    if (['current', 'used', 'prototype'].includes(currentFilter)) {
-      return item.status === currentFilter;
-    }
-    return item.major === currentFilter;
+    if (selectedFilters.has('all')) return true;
+    return selectedFilters.has(item.status) || selectedFilters.has(item.major);
   });
 
   currentFilteredList = filtered;
@@ -419,7 +440,7 @@ function initCanvasInteractions() {
 
   stage.addEventListener('mousedown', (e) => {
     if (e.target.closest('.stage-controls')) return;
-    e.preventDefault(); // Отменяем выделение текста и перетаскивание элемента браузером
+    e.preventDefault();
     isDragging = true;
     hasMoved = false;
     startX = e.clientX - panX;
@@ -438,7 +459,7 @@ function initCanvasInteractions() {
 
     panX = currentX;
     panY = currentY;
-    applyTransform(false); // Без задержки при перетаскивании
+    applyTransform(false);
   });
 
   window.addEventListener('mouseup', () => {
@@ -580,7 +601,6 @@ function applyHighlight(hex) {
     const r = src[i], g = src[i + 1], b = src[i + 2], a = src[i + 3];
     if (a === 0) { dst[i + 3] = 0; continue; }
 
-    // Абсолютно точное совпадение пикселей
     const match = (r === target.r && g === target.g && b === target.b);
 
     if (match) {
@@ -726,7 +746,7 @@ function createCompareModalDOM() {
     }, { passive: false });
 
     stage.addEventListener('mousedown', (e) => {
-      e.preventDefault(); // Отменяем выделение текста и перетаскивание элемента браузером
+      e.preventDefault();
       cmpDragging = true;
       cmpHasMoved = false;
       cmpStartX = e.clientX - cmpPanX;
