@@ -46,9 +46,28 @@ function renderFilters() {
   });
 }
 
+// Собирает строку мета-инфо (год/движок/жанр) только из непустых полей
+function buildMetaHtml(p) {
+  const items = [];
+  if (p.year) items.push(`<span>📅 ${p.year}</span>`);
+  if (p.engine) items.push(`<span>⚙️ ${p.engine}</span>`);
+  if (p.genre) items.push(`<span>🎮 ${p.genre}</span>`);
+  return items.length ? `<div class="project-info-meta">${items.join('')}</div>` : '';
+}
+
+function buildSectionHtml(title, text) {
+  if (!text) return '';
+  return `
+    <div class="project-section">
+      <div class="project-section-title">${title}</div>
+      <div class="project-section-text">${text}</div>
+    </div>
+  `;
+}
+
 function renderProjects() {
   const container = document.getElementById('projects-grid');
-  
+
   const filtered = activeStatus === 'all'
     ? allProjects
     : allProjects.filter(p => p.status === activeStatus);
@@ -58,34 +77,36 @@ function renderProjects() {
     return;
   }
 
-  container.innerHTML = filtered.map(p => `
-    <article class="card">
-      <div class="card-inner">
-        <div>
-          <span class="project-status" data-status="${p.status}">${p.statusLabel}</span>
-          <h2 class="project-title">${p.title}</h2>
-          <div class="project-info-meta">
-            <span>📅 ${p.year}</span>
-            <span>⚙️ ${p.engine}</span>
-            <span>🎮 ${p.genre}</span>
-          </div>
-          <p style="color: var(--text-main); margin-bottom: 12px; font-weight: 500;">${p.summary}</p>
-          
-          <div class="project-section">
-            <div class="project-section-title">Что успели сделать:</div>
-            <div class="project-section-text">${p.whatMade}</div>
-          </div>
-          
-          <div class="project-section">
-            <div class="project-section-title">Статус / Причина:</div>
-            <div class="project-section-text">${p.whyAbandoned}</div>
-          </div>
-        </div>
+  container.innerHTML = filtered.map(p => {
+    const statusHtml = p.status
+      ? `<span class="project-status" data-status="${p.status}">${p.statusLabel || ''}</span>`
+      : '';
 
-        <div class="tags">
-          ${p.tags.map(t => `<span>${t}</span>`).join('')}
+    const summaryHtml = p.summary
+      ? `<p style="color: var(--text-main); margin-bottom: 12px; font-weight: 500;">${p.summary}</p>`
+      : '';
+
+    const sectionsHtml =
+      buildSectionHtml('Что успели сделать:', p.whatMade) +
+      buildSectionHtml('Статус / Причина:', p.whyAbandoned);
+
+    const tagsHtml = (p.tags && p.tags.length)
+      ? `<div class="tags">${p.tags.map(t => `<span>${t}</span>`).join('')}</div>`
+      : '';
+
+    return `
+      <article class="card">
+        <div class="card-inner">
+          <div>
+            ${statusHtml}
+            <h2 class="project-title">${p.title || 'Без названия'}</h2>
+            ${buildMetaHtml(p)}
+            ${summaryHtml}
+            ${sectionsHtml}
+          </div>
+          ${tagsHtml}
         </div>
-      </div>
-    </article>
-  `).join('');
+      </article>
+    `;
+  }).join('');
 }
