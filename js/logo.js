@@ -419,10 +419,12 @@ function initCanvasInteractions() {
 
   stage.addEventListener('mousedown', (e) => {
     if (e.target.closest('.stage-controls')) return;
+    e.preventDefault(); // Отменяем выделение текста и перетаскивание элемента браузером
     isDragging = true;
     hasMoved = false;
     startX = e.clientX - panX;
     startY = e.clientY - panY;
+    stage.style.cursor = 'grabbing';
   });
 
   window.addEventListener('mousemove', (e) => {
@@ -440,7 +442,10 @@ function initCanvasInteractions() {
   });
 
   window.addEventListener('mouseup', () => {
-    isDragging = false;
+    if (isDragging) {
+      isDragging = false;
+      stage.style.cursor = 'default';
+    }
   });
 
   canvas.addEventListener('click', (e) => {
@@ -721,10 +726,12 @@ function createCompareModalDOM() {
     }, { passive: false });
 
     stage.addEventListener('mousedown', (e) => {
+      e.preventDefault(); // Отменяем выделение текста и перетаскивание элемента браузером
       cmpDragging = true;
       cmpHasMoved = false;
       cmpStartX = e.clientX - cmpPanX;
       cmpStartY = e.clientY - cmpPanY;
+      stage.style.cursor = 'grabbing';
     });
   });
 
@@ -737,7 +744,15 @@ function createCompareModalDOM() {
     cmpPanY = currentY;
     applyCompareTransform();
   });
-  window.addEventListener('mouseup', () => { cmpDragging = false; });
+  window.addEventListener('mouseup', () => {
+    if (cmpDragging) {
+      cmpDragging = false;
+      ['cmp-stage-a', 'cmp-stage-b'].forEach(stageId => {
+        const s = document.getElementById(stageId);
+        if (s) s.style.cursor = 'default';
+      });
+    }
+  });
 }
 
 function cmpZoomToPoint(factor, mouseX = 0, mouseY = 0) {
