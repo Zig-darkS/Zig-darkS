@@ -178,9 +178,21 @@ function getFormatFromPath(path) {
 function renderLogos() {
   const container = document.getElementById('museum-grid');
 
+  const STATUS_KEYS = ['current', 'used', 'prototype'];
+
   const filtered = allLogos.filter(item => {
     if (selectedFilters.has('all')) return true;
-    return selectedFilters.has(item.status) || selectedFilters.has(item.major);
+
+    // Разделяем выбранные фильтры по категориям (статус и версия)
+    const activeStatuses = [...selectedFilters].filter(f => STATUS_KEYS.includes(f));
+    const activeMajors = [...selectedFilters].filter(f => !STATUS_KEYS.includes(f) && f !== 'all');
+
+    // Проверяем соответствие каждой категории
+    const matchStatus = activeStatuses.length === 0 || activeStatuses.includes(item.status);
+    const matchMajor = activeMajors.length === 0 || activeMajors.includes(item.major);
+
+    // В выдачу попадает только то, что соответствует обеим категориям одновременно
+    return matchStatus && matchMajor;
   });
 
   currentFilteredList = filtered;
