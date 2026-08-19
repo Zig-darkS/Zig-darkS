@@ -33,7 +33,8 @@ async function initLogoMuseum() {
   try {
     const res = await fetch('data/logos.json');
     if (!res.ok) throw new Error();
-    allLogos = await res.json();
+    const raw = await res.json();
+    allLogos = raw.map(normalizeLogo);
     renderFilters();
     initCompareUI();
     renderLogos();
@@ -42,18 +43,52 @@ async function initLogoMuseum() {
   }
 }
 
+/* ==========================================================================
+   НОРМАЛИЗАЦИЯ ЗАПИСИ ЛОГО
+   В data/logos.json обязательны только version, status, image.
+   Остальное (id, title, major, statusLabel) выводится автоматически,
+   но можно явно переопределить полем в конкретной записи при желании.
+   ========================================================================== */
+const STATUS_LABELS = {
+  current: 'Текущее',
+  used: 'Использовалось',
+  prototype: 'Прототип'
+};
+
+function normalizeLogo(raw) {
+  const version = raw.version || '';
+  const id = raw.id || version.toLowerCase();
+  const majorMatch = version.match(/^v\d+/i);
+  const major = raw.major || (majorMatch ? majorMatch[0].toUpperCase() : version.toUpperCase());
+  const title = raw.title || `Zig darkS ${version}`;
+  const statusLabel = raw.statusLabel || STATUS_LABELS[raw.status] || raw.status || '';
+
+  return {
+    id,
+    title,
+    major,
+    version,
+    status: raw.status,
+    statusLabel,
+    image: raw.image,
+    description: raw.description || ''
+  };
+}
+
 function renderFilters() {
   const filterContainer = document.getElementById('museum-filters');
   if (!filterContainer) return;
 
   const filters = [
     { key: 'all', label: 'Все' },
-    { key: 'current', label: '🟢 Текущие' },
-    { key: 'used', label: '🔵 Использовались' },
-    { key: 'prototype', label: '🟡 Прототипы' },
-    { key: 'v3', label: 'Эра v3' },
-    { key: 'v2', label: 'Эра v2' },
-    { key: 'v1', label: 'Эра v1' }
+    { key: 'current', label: 'Текущие' },
+    { key: 'used', label: 'Использовались' },
+    { key: 'prototype', label: 'Прототипы' },
+    { key: 'v5', label: 'V5' },
+    { key: 'v4', label: 'V4' },
+    { key: 'v3', label: 'V3' },
+    { key: 'v2', label: 'V2' },
+    { key: 'v1', label: 'V1' }
   ];
 
   filterContainer.innerHTML = filters.map(f => `
@@ -83,7 +118,7 @@ function initCompareUI() {
   bar.id = 'compare-toggle-bar';
   bar.className = 'compare-toggle-bar';
   bar.innerHTML = `
-    <button id="compare-mode-btn" class="compare-mode-btn">🔀 Режим сравнения</button>
+    <button id="compare-mode-btn" class="compare-mode-btn">Режим сравнения</button>
     <span id="compare-hint" class="compare-hint" style="display:none;"></span>
   `;
   grid.parentNode.insertBefore(bar, grid);
@@ -163,8 +198,8 @@ function renderLogos() {
           <p style="color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;">${item.description || ''}</p>
 
           <div class="logo-meta-info">
-            <span class="meta-resolution">📐 …</span>
-            <span class="meta-format">💾 …</span>
+            <span class="meta-resolution"> …</span>
+            <span class="meta-format"> …</span>
           </div>
         </div>
       </div>
@@ -178,8 +213,8 @@ function renderLogos() {
     const metaFmt = card.querySelector('.meta-format');
 
     const applyMeta = () => {
-      if (metaRes) metaRes.textContent = `📐 ${imgEl.naturalWidth}x${imgEl.naturalHeight}`;
-      if (metaFmt) metaFmt.textContent = `💾 ${getFormatFromPath(imgEl.src)}`;
+      if (metaRes) metaRes.textContent = ` ${imgEl.naturalWidth}x${imgEl.naturalHeight}`;
+      if (metaFmt) metaFmt.textContent = ` ${getFormatFromPath(imgEl.src)}`;
     };
 
     if (imgEl.complete && imgEl.naturalWidth) {
@@ -452,7 +487,7 @@ function initCanvasInteractions() {
   });
 }
 
-function zoomToPoint(factor, mouseX = 0, mouseY = 0) {
+function zoomToPoint(factor, mouseX = 0, mouseY = 0, animate = false) {
   const oldScale = zoomLevel;
   const newScale = Math.min(Math.max(0.5, zoomLevel * factor), 20);
   const actualFactor = newScale / oldScale;
@@ -463,20 +498,23 @@ function zoomToPoint(factor, mouseX = 0, mouseY = 0) {
   panY = mouseY - (mouseY - panY) * actualFactor;
 
   zoomLevel = newScale;
-  applyTransform();
+  applyTransform(animate);
 }
 
-function resetZoom() {
+function resetZoom(animate = false) {
   zoomLevel = 1;
   panX = 0;
   panY = 0;
-  applyTransform();
+  applyTransform(animate);
 }
 
-function applyTransform() {
+// animate=true только для явных кликов по кнопкам зума — при перетаскивании
+// и колесе мыши трансформация применяется мгновенно, без сглаживания/лага
+function applyTransform(animate = false) {
   const canvas = document.getElementById('inspector-canvas');
   const indicator = document.getElementById('zoom-value');
   if (canvas) {
+    canvas.style.transition = animate ? 'transform 0.15s ease' : 'none';
     canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
   }
   if (indicator) {
