@@ -78,11 +78,11 @@ function renderFilters() {
     { key: 'current', label: 'Текущие' },
     { key: 'used', label: 'Использовались' },
     { key: 'prototype', label: 'Прототипы' },
-    { key: 'v5', label: 'V5' },
-    { key: 'v4', label: 'V4' },
-    { key: 'v3', label: 'V3' },
-    { key: 'v2', label: 'V2' },
-    { key: 'v1', label: 'V1' }
+    { key: 'V5', label: 'V5' },
+    { key: 'V4', label: 'V4' },
+    { key: 'V3', label: 'V3' },
+    { key: 'V2', label: 'V2' },
+    { key: 'V1', label: 'V1' }
   ];
 
   filterContainer.innerHTML = filters.map(f => `
