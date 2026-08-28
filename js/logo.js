@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let allLogos = [];
 let selectedFilters = new Set(['all']);
+let searchQuery = '';
 let currentFilteredList = [];
 let currentLogoIndex = -1;
 
@@ -16,6 +17,10 @@ let isDragging = false;
 let startX = 0, startY = 0;
 let hasMoved = false;
 
+// Состояние тач-жестов
+let touchStartDist = 0;
+let startZoom = 1;
+
 // Подсветка цвета из палитры
 let originalImageData = null;
 let activeHighlightColor = null;
@@ -25,6 +30,7 @@ let compareModeActive = false;
 let compareSelection = [];
 let cmpZoom = 1, cmpPanX = 0, cmpPanY = 0;
 let cmpDragging = false, cmpStartX = 0, cmpStartY = 0, cmpHasMoved = false;
+let cmpTouchStartDist = 0, cmpStartZoom = 1;
 
 async function initLogoMuseum() {
   const container = document.getElementById('museum-grid');
@@ -35,8 +41,7 @@ async function initLogoMuseum() {
     if (!res.ok) throw new Error();
     const raw = await res.json();
     allLogos = raw.map(normalizeLogo);
-    renderFilters();
-    initCompareUI();
+    setupFilterUI();
     renderLogos();
   } catch (e) {
     container.innerHTML = '<p style="color: var(--text-muted); text-align: center;">Не удалось загрузить галерею логотипов.</p>';
@@ -65,11 +70,13 @@ function normalizeLogo(raw) {
     status: raw.status,
     statusLabel,
     image: raw.image,
-    description: raw.description || ''
+    description: raw.description || '',
+    smoothPalette: Boolean(raw.smoothPalette || raw.isJpeg),
+    maxColors: raw.maxColors || null
   };
 }
 
-function renderFilters() {
+function setupFilterUI() {
   const filterContainer = document.getElementById('museum-filters');
   if (!filterContainer) return;
 
@@ -92,15 +99,15 @@ function renderFilters() {
   ];
 
   const buttonsHtml = filters.map(f => `
-    <button class="filter-btn ${selectedFilters.has(f.key) ? 'active' : ''}" data-filter="${f.key}">
+    <button class="filter-btn ${selectedFilters.has(f.key) ? 'active' : ''}" data-filter="${f.key}" aria-pressed="${selectedFilters.has(f.key)}">
       ${f.label}
     </button>
   `).join('');
 
   const compareHtml = `
     <div class="compare-toolbar-right" style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
-      <span id="compare-hint" class="compare-hint" style="display:${compareModeActive ? 'inline' : 'none'};"></span>
-      <button id="compare-mode-btn" class="compare-mode-btn ${compareModeActive ? 'active' : ''}">Режим сравнения</button>
+      <span id="compare-hint" class="compare-hint" style="display:none;"></span>
+      <button id="compare-mode-btn" class="compare-mode-btn" aria-pressed="false">Режим сравнения</button>
     </div>
   `;
 
@@ -123,7 +130,7 @@ function renderFilters() {
           selectedFilters.add('all');
         }
       }
-      renderFilters();
+      updateFilterUI();
       renderLogos();
     });
   });
@@ -134,6 +141,7 @@ function renderFilters() {
       compareModeActive = !compareModeActive;
       compareSelection = [];
       compareBtn.classList.toggle('active', compareModeActive);
+      compareBtn.setAttribute('aria-pressed', compareModeActive);
       const hint = document.getElementById('compare-hint');
       if (hint) hint.style.display = compareModeActive ? 'inline' : 'none';
       updateCompareHint();
@@ -141,16 +149,31 @@ function renderFilters() {
     });
   }
 
-  updateCompareHint();
+  updateFilterUI();
 }
 
-function initCompareUI() {
-  // Интерфейс сравнения монтируется непосредственно внутри renderFilters()
+function updateFilterUI() {
+  const filterContainer = document.getElementById('museum-filters');
+  if (!filterContainer) return;
+
+  filterContainer.querySelectorAll('.filter-btn').forEach(btn => {
+    const key = btn.dataset.filter;
+    const isActive = selectedFilters.has(key);
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive);
+  });
+
+  updateCompareHint();
 }
 
 function updateCompareHint() {
   const hint = document.getElementById('compare-hint');
   if (hint) hint.textContent = `(${compareSelection.length}/2)`;
+}
+
+function setSearchQuery(query) {
+  searchQuery = query.trim().toLowerCase();
+  renderLogos();
 }
 
 function toggleCompareSelect(id) {
@@ -177,21 +200,24 @@ function getFormatFromPath(path) {
 
 function renderLogos() {
   const container = document.getElementById('museum-grid');
-
   const STATUS_KEYS = ['current', 'used', 'prototype'];
 
   const filtered = allLogos.filter(item => {
+    if (searchQuery) {
+      const matchTitle = item.title.toLowerCase().includes(searchQuery);
+      const matchDesc = item.description.toLowerCase().includes(searchQuery);
+      const matchVer = item.version.toLowerCase().includes(searchQuery);
+      if (!matchTitle && !matchDesc && !matchVer) return false;
+    }
+
     if (selectedFilters.has('all')) return true;
 
-    // Разделяем выбранные фильтры по категориям (статус и версия)
     const activeStatuses = [...selectedFilters].filter(f => STATUS_KEYS.includes(f));
     const activeMajors = [...selectedFilters].filter(f => !STATUS_KEYS.includes(f) && f !== 'all');
 
-    // Проверяем соответствие каждой категории
     const matchStatus = activeStatuses.length === 0 || activeStatuses.includes(item.status);
     const matchMajor = activeMajors.length === 0 || activeMajors.includes(item.major);
 
-    // В выдачу попадает только то, что соответствует обеим категориям одновременно
     return matchStatus && matchMajor;
   });
 
@@ -261,14 +287,13 @@ function createModalDOM() {
   if (document.getElementById('logo-modal-overlay')) return;
 
   const modalHTML = `
-    <div id="logo-modal-overlay" class="logo-modal-overlay">
+    <div id="logo-modal-overlay" class="logo-modal-overlay" role="dialog" aria-modal="true" aria-label="Инспектор логотипа">
       <div class="logo-modal">
-        <button class="modal-close-btn" id="modal-close">&times;</button>
-        <button class="modal-nav-btn modal-nav-prev" id="nav-prev" title="Предыдущее">‹</button>
-        <button class="modal-nav-btn modal-nav-next" id="nav-next" title="Следующее">›</button>
+        <button class="modal-close-btn" id="modal-close" aria-label="Закрыть">&times;</button>
+        <button class="modal-nav-btn modal-nav-prev" id="nav-prev" title="Предыдущее" aria-label="Предыдущее лого">‹</button>
+        <button class="modal-nav-btn modal-nav-next" id="nav-next" title="Следующее" aria-label="Следующее лого">›</button>
 
         <div class="modal-canvas-stage bg-dark-grid" id="modal-stage">
-
           <div class="stage-controls">
             <div class="zoom-controls">
               <button class="zoom-btn" id="zoom-out" title="Уменьшить">-</button>
@@ -405,7 +430,7 @@ function openLogoInspector(logo) {
   document.querySelectorAll('.swatch').forEach(s => s.classList.remove('highlighted'));
 
   img.crossOrigin = "Anonymous";
-  img.src = logo.image + '?v=' + Date.now();
+  img.src = logo.image;
 
   img.onload = () => {
     canvas.width = img.width;
@@ -415,7 +440,7 @@ function openLogoInspector(logo) {
     ctx.drawImage(img, 0, 0);
 
     originalImageData = ctx.getImageData(0, 0, img.width, img.height);
-    extractPalette(originalImageData);
+    extractPalette(originalImageData, logo);
 
     const cx = Math.floor(img.width / 2);
     const cy = Math.floor(img.height / 2);
@@ -481,6 +506,56 @@ function initCanvasInteractions() {
     }
   });
 
+  stage.addEventListener('touchstart', (e) => {
+    if (e.target.closest('.stage-controls')) return;
+
+    if (e.touches.length === 1) {
+      isDragging = true;
+      hasMoved = false;
+      startX = e.touches[0].clientX - panX;
+      startY = e.touches[0].clientY - panY;
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      touchStartDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      startZoom = zoomLevel;
+    }
+  }, { passive: true });
+
+  stage.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && isDragging) {
+      const currentX = e.touches[0].clientX - startX;
+      const currentY = e.touches[0].clientY - startY;
+
+      if (Math.abs(currentX - panX) > 3 || Math.abs(currentY - panY) > 3) {
+        hasMoved = true;
+      }
+
+      panX = currentX;
+      panY = currentY;
+      applyTransform(false);
+    } else if (e.touches.length === 2 && touchStartDist > 0) {
+      const currentDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const factor = currentDist / touchStartDist;
+      zoomLevel = Math.min(Math.max(0.5, startZoom * factor), 20);
+      applyTransform(false);
+    }
+  }, { passive: true });
+
+  stage.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) {
+      touchStartDist = 0;
+    }
+    if (e.touches.length === 0) {
+      isDragging = false;
+    }
+  });
+
   canvas.addEventListener('click', (e) => {
     if (hasMoved || !originalImageData) return;
 
@@ -535,33 +610,63 @@ function applyTransform(animate = true) {
 }
 
 /* ==========================================================================
-   ПАЛИТРА И ПОДСВЕТКА ВЫБРАННОГО ЦВЕТА НА ЛОГО
+   ИЗВЛЕЧЕНИЕ ПАЛИТРЫ И КЛАСТЕРИЗАЦИЯ ЦВЕТОВ
    ========================================================================== */
-function extractPalette(imgData) {
+function extractPalette(imgData, logo = {}) {
   const data = imgData.data;
   const colorMap = {};
 
   for (let i = 0; i < data.length; i += 4) {
-    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+    const a = data[i + 3];
     if (a < 128) continue;
 
+    const r = data[i], g = data[i + 1], b = data[i + 2];
     const hex = rgbToHex(r, g, b);
-    if (hex.toLowerCase() === '#ffffff') continue;
-
     colorMap[hex] = (colorMap[hex] || 0) + 1;
   }
 
-  const sortedColors = Object.keys(colorMap)
-    .sort((a, b) => colorMap[b] - colorMap[a])
-    .slice(0, 10);
-
+  const allHexes = Object.keys(colorMap);
   const swatchesContainer = document.getElementById('palette-swatches');
-  if (sortedColors.length === 0) {
+  if (!swatchesContainer) return;
+
+  if (allHexes.length === 0) {
     swatchesContainer.innerHTML = '<span style="color:var(--text-muted); font-size:0.8rem;">Нет цветов</span>';
     return;
   }
 
-  swatchesContainer.innerHTML = sortedColors.map(hex => `
+  const isJpgFormat = Boolean(logo.image && /\.(jpg|jpeg)$/i.test(logo.image));
+  const isSmooth = logo.smoothPalette || isJpgFormat || allHexes.length > 32;
+
+  let finalColors = [];
+
+  if (!isSmooth) {
+    // Точный режим: выводим ВСЕ уникальные цвета pixel-art картинки
+    finalColors = allHexes.sort((a, b) => colorMap[b] - colorMap[a]);
+  } else {
+    // Кластеризация для JPG/градиентов: отсекаем близкие оттенки и шум сжатия
+    const sortedByFreq = allHexes.sort((a, b) => colorMap[b] - colorMap[a]);
+    const maxLimit = logo.maxColors || 10;
+    const distanceThreshold = 45; // Порог минимального цветового отличия
+
+    const selected = [];
+    for (const hex of sortedByFreq) {
+      const rgb = hexToRgb(hex);
+      if (!rgb) continue;
+
+      const isTooSimilar = selected.some(sHex => {
+        const sRgb = hexToRgb(sHex);
+        return colorDistance(rgb, sRgb) < distanceThreshold;
+      });
+
+      if (!isTooSimilar) {
+        selected.push(hex);
+        if (selected.length >= maxLimit) break;
+      }
+    }
+    finalColors = selected;
+  }
+
+  swatchesContainer.innerHTML = finalColors.map(hex => `
     <div class="swatch" style="background-color: ${hex};" data-hex="${hex}"></div>
   `).join('');
 
@@ -573,6 +678,13 @@ function extractPalette(imgData) {
       toggleHighlight(hex);
     });
   });
+}
+
+function colorDistance(rgb1, rgb2) {
+  const dr = rgb1.r - rgb2.r;
+  const dg = rgb1.g - rgb2.g;
+  const db = rgb1.b - rgb2.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
 }
 
 function toggleHighlight(hex) {
@@ -702,9 +814,9 @@ function createCompareModalDOM() {
   if (document.getElementById('compare-modal-overlay')) return;
 
   const html = `
-    <div id="compare-modal-overlay" class="logo-modal-overlay">
+    <div id="compare-modal-overlay" class="logo-modal-overlay" role="dialog" aria-modal="true" aria-label="Сравнение логотипов">
       <div class="logo-modal compare-modal">
-        <button class="modal-close-btn" id="compare-modal-close">&times;</button>
+        <button class="modal-close-btn" id="compare-modal-close" aria-label="Закрыть">&times;</button>
 
         <div class="compare-controls">
           <div class="zoom-controls">
@@ -765,6 +877,46 @@ function createCompareModalDOM() {
       cmpStartY = e.clientY - cmpPanY;
       stage.style.cursor = 'grabbing';
     });
+
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        cmpDragging = true;
+        cmpHasMoved = false;
+        cmpStartX = e.touches[0].clientX - cmpPanX;
+        cmpStartY = e.touches[0].clientY - cmpPanY;
+      } else if (e.touches.length === 2) {
+        cmpDragging = false;
+        cmpTouchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        cmpStartZoom = cmpZoom;
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && cmpDragging) {
+        const currentX = e.touches[0].clientX - cmpStartX;
+        const currentY = e.touches[0].clientY - cmpStartY;
+        if (Math.abs(currentX - cmpPanX) > 3 || Math.abs(currentY - cmpPanY) > 3) cmpHasMoved = true;
+        cmpPanX = currentX;
+        cmpPanY = currentY;
+        applyCompareTransform();
+      } else if (e.touches.length === 2 && cmpTouchStartDist > 0) {
+        const currentDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const factor = currentDist / cmpTouchStartDist;
+        cmpZoom = Math.min(Math.max(0.5, cmpStartZoom * factor), 20);
+        applyCompareTransform();
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) cmpTouchStartDist = 0;
+      if (e.touches.length === 0) cmpDragging = false;
+    });
   });
 
   window.addEventListener('mousemove', (e) => {
@@ -776,6 +928,7 @@ function createCompareModalDOM() {
     cmpPanY = currentY;
     applyCompareTransform();
   });
+
   window.addEventListener('mouseup', () => {
     if (cmpDragging) {
       cmpDragging = false;
@@ -794,7 +947,7 @@ function cmpZoomToPoint(factor, mouseX = 0, mouseY = 0) {
   if (actualFactor === 1) return;
 
   cmpPanX = mouseX - (mouseX - cmpPanX) * actualFactor;
-  cmpPanY = mouseY - (mouseY - cmpPanY) * actualFactor;
+  cmpPanY = mouseY - (mouseY - panY) * actualFactor;
   cmpZoom = newScale;
   applyCompareTransform();
 }
@@ -823,7 +976,7 @@ function loadIntoCanvas(logo, canvasId, labelId) {
   const ctx = canvas.getContext('2d');
   const img = new Image();
   img.crossOrigin = "Anonymous";
-  img.src = logo.image + '?v=' + Date.now();
+  img.src = logo.image;
   img.onload = () => {
     canvas.width = img.width;
     canvas.height = img.height;
@@ -857,7 +1010,10 @@ function closeCompareModal() {
   compareModeActive = false;
 
   const btn = document.getElementById('compare-mode-btn');
-  if (btn) btn.classList.remove('active');
+  if (btn) {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  }
   const hint = document.getElementById('compare-hint');
   if (hint) hint.style.display = 'none';
 

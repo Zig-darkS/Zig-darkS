@@ -192,6 +192,7 @@
   {
     "version": "V5i",
     "status": "prototype",
-    "image": "assets/logos/V5.0i.jpg"
+    "image": "assets/logos/V5.0i.jpg",
+    "smoothPalette": true
   }
 ]
