@@ -21,9 +21,13 @@ let hasMoved = false;
 let touchStartDist = 0;
 let startZoom = 1;
 
-// Подсветка цвета из палитры
+// Палитра, выбор нескольких цветов и статистика пикселей
 let originalImageData = null;
-let activeHighlightColor = null;
+let activeHighlightColors = new Set();
+let currentPalette = [];
+let currentPaletteCounts = [];
+let totalVisiblePixels = 0;
+let pixelClusterIndices = null;
 
 // Режим сравнения
 let compareModeActive = false;
@@ -316,8 +320,16 @@ function createModalDOM() {
         <div class="modal-bottom-panel">
           <div class="panel-content">
             <div class="palette-section">
-              <span class="palette-title">Палитра логотипа (клик — выбрать, повтор — подсветить/снять)</span>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="palette-title">Палитра логотипа</span>
+                <div style="display: flex; gap: 6px;">
+                  <button id="palette-btn-all" class="zoom-btn" style="padding: 2px 8px; font-size: 0.75rem; width: auto;" title="Подсветить все цвета">Выбрать все</button>
+                  <button id="palette-btn-none" class="zoom-btn" style="padding: 2px 8px; font-size: 0.75rem; width: auto;" title="Сбросить выбор">Снять выбор</button>
+                </div>
+              </div>
+
               <div id="palette-swatches" class="palette-swatches"></div>
+              <div id="palette-stats" style="margin-top: 6px; font-size: 0.8rem; color: var(--text-muted);"></div>
             </div>
 
             <div class="color-inspector">
@@ -338,6 +350,10 @@ function createModalDOM() {
                 <div class="color-code-item">
                   <span>HSL</span>
                   <strong id="code-hsl">0°, 0%, 0%</strong>
+                </div>
+                <div class="color-code-item">
+                  <span>Пикселей</span>
+                  <strong id="code-count">0 (0%)</strong>
                 </div>
               </div>
             </div>
@@ -383,6 +399,9 @@ function createModalDOM() {
     resetZoom(true);
   });
 
+  document.getElementById('palette-btn-all').addEventListener('click', selectAllPaletteColors);
+  document.getElementById('palette-btn-none').addEventListener('click', deselectAllPaletteColors);
+
   const stage = document.getElementById('modal-stage');
   document.querySelectorAll('.bg-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -393,7 +412,7 @@ function createModalDOM() {
     });
   });
 
-  ['code-hex', 'code-rgb', 'code-hsv', 'code-hsl'].forEach(id => {
+  ['code-hex', 'code-rgb', 'code-hsv', 'code-hsl', 'code-count'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.style.cursor = 'pointer';
@@ -426,7 +445,7 @@ function openLogoInspector(logo) {
   const ctx = canvas.getContext('2d');
   const img = new Image();
 
-  activeHighlightColor = null;
+  activeHighlightColors.clear();
   document.querySelectorAll('.swatch').forEach(s => s.classList.remove('highlighted'));
 
   img.crossOrigin = "Anonymous";
@@ -610,10 +629,11 @@ function applyTransform(animate = true) {
 }
 
 /* ==========================================================================
-   ИЗВЛЕЧЕНИЕ ПАЛИТРЫ И КЛАСТЕРИЗАЦИЯ ЦВЕТОВ
+   ИЗВЛЕЧЕНИЕ ПАЛИТРЫ, КЛАСТЕРИЗАЦИЯ И ПОДСЧЁТ ПИКСЕЛЕЙ
    ========================================================================== */
 function extractPalette(imgData, logo = {}) {
   const data = imgData.data;
+  const totalPixelCount = imgData.width * imgData.height;
   const colorMap = {};
 
   for (let i = 0; i < data.length; i += 4) {
@@ -640,13 +660,11 @@ function extractPalette(imgData, logo = {}) {
   let finalColors = [];
 
   if (!isSmooth) {
-    // Точный режим: выводим ВСЕ уникальные цвета pixel-art картинки
     finalColors = allHexes.sort((a, b) => colorMap[b] - colorMap[a]);
   } else {
-    // Кластеризация для JPG/градиентов: отсекаем близкие оттенки и шум сжатия
     const sortedByFreq = allHexes.sort((a, b) => colorMap[b] - colorMap[a]);
     const maxLimit = logo.maxColors || 10;
-    const distanceThreshold = 45; // Порог минимального цветового отличия
+    const distanceThreshold = 45;
 
     const selected = [];
     for (const hex of sortedByFreq) {
@@ -666,9 +684,48 @@ function extractPalette(imgData, logo = {}) {
     finalColors = selected;
   }
 
-  swatchesContainer.innerHTML = finalColors.map(hex => `
-    <div class="swatch" style="background-color: ${hex};" data-hex="${hex}"></div>
-  `).join('');
+  // Привязка пикселей к цветам палитры и точный подсчёт
+  currentPalette = finalColors;
+  currentPaletteCounts = new Array(finalColors.length).fill(0);
+  pixelClusterIndices = new Int16Array(totalPixelCount);
+  totalVisiblePixels = 0;
+
+  const finalRgbs = finalColors.map(hexToRgb);
+
+  for (let p = 0; p < totalPixelCount; p++) {
+    const i = p * 4;
+    const a = data[i + 3];
+
+    if (a < 128) {
+      pixelClusterIndices[p] = -1;
+      continue;
+    }
+
+    totalVisiblePixels++;
+    const pixelRgb = { r: data[i], g: data[i + 1], b: data[i + 2] };
+
+    let closestIdx = 0;
+    let minDist = Infinity;
+
+    for (let c = 0; c < finalRgbs.length; c++) {
+      const dist = colorDistance(pixelRgb, finalRgbs[c]);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = c;
+      }
+    }
+
+    pixelClusterIndices[p] = closestIdx;
+    currentPaletteCounts[closestIdx]++;
+  }
+
+  swatchesContainer.innerHTML = finalColors.map((hex, idx) => {
+    const count = currentPaletteCounts[idx];
+    const pct = totalVisiblePixels ? ((count / totalVisiblePixels) * 100).toFixed(1) : 0;
+    return `
+      <div class="swatch" style="background-color: ${hex};" data-hex="${hex}" data-index="${idx}" title="${hex.toUpperCase()} — ${count.toLocaleString()} px (${pct}%)"></div>
+    `;
+  }).join('');
 
   swatchesContainer.querySelectorAll('.swatch').forEach(swatch => {
     swatch.addEventListener('click', () => {
@@ -678,6 +735,8 @@ function extractPalette(imgData, logo = {}) {
       toggleHighlight(hex);
     });
   });
+
+  updatePaletteStats();
 }
 
 function colorDistance(rgb1, rgb2) {
@@ -688,20 +747,58 @@ function colorDistance(rgb1, rgb2) {
 }
 
 function toggleHighlight(hex) {
-  if (activeHighlightColor && activeHighlightColor.toLowerCase() === hex.toLowerCase()) {
-    activeHighlightColor = null;
-    redrawOriginal();
+  const lowerHex = hex.toLowerCase();
+
+  if (activeHighlightColors.has(lowerHex)) {
+    activeHighlightColors.delete(lowerHex);
   } else {
-    activeHighlightColor = hex;
-    applyHighlight(hex);
+    activeHighlightColors.add(lowerHex);
   }
 
+  updateSwatchesUI();
+  applyMultiHighlight();
+  updatePaletteStats();
+}
+
+function selectAllPaletteColors() {
+  currentPalette.forEach(hex => activeHighlightColors.add(hex.toLowerCase()));
+  updateSwatchesUI();
+  applyMultiHighlight();
+  updatePaletteStats();
+}
+
+function deselectAllPaletteColors() {
+  activeHighlightColors.clear();
+  updateSwatchesUI();
+  redrawOriginal();
+  updatePaletteStats();
+}
+
+function updateSwatchesUI() {
   document.querySelectorAll('.swatch').forEach(s => {
-    s.classList.toggle(
-      'highlighted',
-      !!activeHighlightColor && s.dataset.hex.toLowerCase() === activeHighlightColor.toLowerCase()
-    );
+    const hex = s.dataset.hex.toLowerCase();
+    s.classList.toggle('highlighted', activeHighlightColors.has(hex));
   });
+}
+
+function updatePaletteStats() {
+  const statsEl = document.getElementById('palette-stats');
+  if (!statsEl) return;
+
+  if (activeHighlightColors.size === 0) {
+    statsEl.textContent = `Всего видимых пикселей: ${totalVisiblePixels.toLocaleString()}`;
+    return;
+  }
+
+  let selectedPixels = 0;
+  currentPalette.forEach((hex, idx) => {
+    if (activeHighlightColors.has(hex.toLowerCase())) {
+      selectedPixels += currentPaletteCounts[idx];
+    }
+  });
+
+  const pct = totalVisiblePixels ? ((selectedPixels / totalVisiblePixels) * 100).toFixed(1) : 0;
+  statsEl.textContent = `Выбрано цветов: ${activeHighlightColors.size} из ${currentPalette.length} | Пикселей: ${selectedPixels.toLocaleString()} (${pct}%)`;
 }
 
 function redrawOriginal() {
@@ -710,31 +807,48 @@ function redrawOriginal() {
   if (originalImageData) ctx.putImageData(originalImageData, 0, 0);
 }
 
-function applyHighlight(hex) {
-  if (!originalImageData) return;
-  const target = hexToRgb(hex);
-  if (!target) return;
+function applyMultiHighlight() {
+  if (!originalImageData || !pixelClusterIndices) return;
+
+  if (activeHighlightColors.size === 0 || activeHighlightColors.size === currentPalette.length) {
+    redrawOriginal();
+    return;
+  }
+
+  const activeIndices = new Set();
+  currentPalette.forEach((hex, idx) => {
+    if (activeHighlightColors.has(hex.toLowerCase())) {
+      activeIndices.add(idx);
+    }
+  });
 
   const canvas = document.getElementById('inspector-canvas');
   const ctx = canvas.getContext('2d');
   const src = originalImageData.data;
   const out = ctx.createImageData(originalImageData.width, originalImageData.height);
   const dst = out.data;
+  const totalPixels = originalImageData.width * originalImageData.height;
 
-  for (let i = 0; i < src.length; i += 4) {
-    const r = src[i], g = src[i + 1], b = src[i + 2], a = src[i + 3];
-    if (a === 0) { dst[i + 3] = 0; continue; }
+  for (let p = 0; p < totalPixels; p++) {
+    const i = p * 4;
+    const clusterIdx = pixelClusterIndices[p];
 
-    const match = (r === target.r && g === target.g && b === target.b);
+    if (clusterIdx === -1) {
+      dst[i + 3] = 0;
+      continue;
+    }
 
-    if (match) {
-      dst[i] = r; dst[i + 1] = g; dst[i + 2] = b; dst[i + 3] = a;
+    if (activeIndices.has(clusterIdx)) {
+      dst[i] = src[i];
+      dst[i + 1] = src[i + 1];
+      dst[i + 2] = src[i + 2];
+      dst[i + 3] = src[i + 3];
     } else {
-      const gray = r * 0.3 + g * 0.59 + b * 0.11;
+      const gray = src[i] * 0.3 + src[i + 1] * 0.59 + src[i + 2] * 0.11;
       dst[i] = gray * 0.35;
       dst[i + 1] = gray * 0.35;
       dst[i + 2] = gray * 0.35;
-      dst[i + 3] = a * 0.5;
+      dst[i + 3] = src[i + 3] * 0.5;
     }
   }
 
@@ -751,6 +865,28 @@ function updateColorDisplay(r, g, b) {
   document.getElementById('code-rgb').textContent = `${r}, ${g}, ${b}`;
   document.getElementById('code-hsv').textContent = `${hsv.h}°, ${hsv.s}%, ${hsv.v}%`;
   document.getElementById('code-hsl').textContent = `${hsl.h}°, ${hsl.s}%, ${hsl.l}%`;
+
+  // Подсчёт статистики пикселей для кликнутого цвета
+  const targetRgb = { r, g, b };
+  let matchCount = 0;
+
+  if (currentPalette.length > 0 && pixelClusterIndices) {
+    let closestIdx = 0;
+    let minDist = Infinity;
+    const finalRgbs = currentPalette.map(hexToRgb);
+
+    for (let c = 0; c < finalRgbs.length; c++) {
+      const dist = colorDistance(targetRgb, finalRgbs[c]);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = c;
+      }
+    }
+    matchCount = currentPaletteCounts[closestIdx] || 0;
+  }
+
+  const pct = totalVisiblePixels ? ((matchCount / totalVisiblePixels) * 100).toFixed(1) : 0;
+  document.getElementById('code-count').textContent = `${matchCount.toLocaleString()} px (${pct}%)`;
 
   document.querySelectorAll('.swatch').forEach(s => {
     s.classList.toggle('active', s.dataset.hex.toLowerCase() === hex.toLowerCase());

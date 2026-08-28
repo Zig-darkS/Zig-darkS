@@ -30,6 +30,11 @@
     "image": "assets/logos/V1.2c.png"
   },
   {
+    "version": "V1.3",
+    "status": "prototype",
+    "image": "assets/logos/V1.3.png"
+  },
+  {
     "version": "V2",
     "status": "prototype",
     "image": "assets/logos/V2.0.png"
