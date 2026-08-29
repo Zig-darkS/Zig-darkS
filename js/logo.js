@@ -66,6 +66,9 @@ function normalizeLogo(raw) {
   const title = raw.title || `Zig darkS ${version}`;
   const statusLabel = raw.statusLabel || STATUS_LABELS[raw.status] || raw.status || '';
 
+  // Если автора нет, сохраняем пустую строку вместо "Неизвестный автор"
+  const createdBy = raw.createdBy || raw.created_by || '';
+
   return {
     id,
     title,
@@ -76,7 +79,8 @@ function normalizeLogo(raw) {
     image: raw.image,
     description: raw.description || '',
     smoothPalette: Boolean(raw.smoothPalette || raw.isJpeg),
-    maxColors: raw.maxColors || null
+    maxColors: raw.maxColors || null,
+    createdBy
   };
 }
 
@@ -90,7 +94,10 @@ function setupFilterUI() {
   filterContainer.style.flexWrap = 'wrap';
   filterContainer.style.gap = '12px';
 
-  const filters = [
+  // Автоматически собираем только существующие непустые имена авторов
+  const uniqueAuthors = [...new Set(allLogos.map(item => item.createdBy).filter(Boolean))];
+
+  const baseFilters = [
     { key: 'all', label: 'Все' },
     { key: 'current', label: 'Текущие' },
     { key: 'used', label: 'Использовались' },
@@ -101,6 +108,13 @@ function setupFilterUI() {
     { key: 'V2', label: 'V2' },
     { key: 'V1', label: 'V1' }
   ];
+
+  const authorFilters = uniqueAuthors.map(author => ({
+    key: `author:${author}`,
+    label: author
+  }));
+
+  const filters = [...baseFilters, ...authorFilters];
 
   const buttonsHtml = filters.map(f => `
     <button class="filter-btn ${selectedFilters.has(f.key) ? 'active' : ''}" data-filter="${f.key}" aria-pressed="${selectedFilters.has(f.key)}">
@@ -211,18 +225,21 @@ function renderLogos() {
       const matchTitle = item.title.toLowerCase().includes(searchQuery);
       const matchDesc = item.description.toLowerCase().includes(searchQuery);
       const matchVer = item.version.toLowerCase().includes(searchQuery);
-      if (!matchTitle && !matchDesc && !matchVer) return false;
+      const matchAuthor = item.createdBy ? item.createdBy.toLowerCase().includes(searchQuery) : false;
+      if (!matchTitle && !matchDesc && !matchVer && !matchAuthor) return false;
     }
 
     if (selectedFilters.has('all')) return true;
 
     const activeStatuses = [...selectedFilters].filter(f => STATUS_KEYS.includes(f));
-    const activeMajors = [...selectedFilters].filter(f => !STATUS_KEYS.includes(f) && f !== 'all');
+    const activeAuthors = [...selectedFilters].filter(f => f.startsWith('author:')).map(f => f.replace('author:', ''));
+    const activeMajors = [...selectedFilters].filter(f => !STATUS_KEYS.includes(f) && !f.startsWith('author:') && f !== 'all');
 
     const matchStatus = activeStatuses.length === 0 || activeStatuses.includes(item.status);
     const matchMajor = activeMajors.length === 0 || activeMajors.includes(item.major);
+    const matchAuthor = activeAuthors.length === 0 || activeAuthors.includes(item.createdBy);
 
-    return matchStatus && matchMajor;
+    return matchStatus && matchMajor && matchAuthor;
   });
 
   currentFilteredList = filtered;
@@ -249,6 +266,7 @@ function renderLogos() {
           <p style="color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;">${item.description || ''}</p>
 
           <div class="logo-meta-info">
+            ${item.createdBy ? `<span class="meta-author">by: ${item.createdBy}</span>` : ''}
             <span class="meta-resolution"> …</span>
             <span class="meta-format"> …</span>
           </div>
@@ -628,9 +646,6 @@ function applyTransform(animate = true) {
   }
 }
 
-/* ==========================================================================
-   ИЗВЛЕЧЕНИЕ ПАЛИТРЫ, КЛАСТЕРИЗАЦИЯ И ПОДСЧЁТ ПИКСЕЛЕЙ
-   ========================================================================== */
 function extractPalette(imgData, logo = {}) {
   const data = imgData.data;
   const totalPixelCount = imgData.width * imgData.height;
@@ -684,7 +699,6 @@ function extractPalette(imgData, logo = {}) {
     finalColors = selected;
   }
 
-  // Привязка пикселей к цветам палитры и точный подсчёт
   currentPalette = finalColors;
   currentPaletteCounts = new Array(finalColors.length).fill(0);
   pixelClusterIndices = new Int16Array(totalPixelCount);
@@ -866,7 +880,6 @@ function updateColorDisplay(r, g, b) {
   document.getElementById('code-hsv').textContent = `${hsv.h}°, ${hsv.s}%, ${hsv.v}%`;
   document.getElementById('code-hsl').textContent = `${hsl.h}°, ${hsl.s}%, ${hsl.l}%`;
 
-  // Подсчёт статистики пикселей для кликнутого цвета
   const targetRgb = { r, g, b };
   let matchCount = 0;
 
